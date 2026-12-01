@@ -5,11 +5,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db } from './src/db/index.ts';
 import { createApp } from './src/server/app.ts';
+import {
+  hasConfiguredPhotoSigningSecret,
+  isUsingSupabaseStorage,
+} from './src/services/photoStorageService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production' && !isUsingSupabaseStorage()) {
+    if (!hasConfiguredPhotoSigningSecret()) {
+      console.warn(
+        '[FleetKM] PHOTO_SIGNING_SECRET and SUPABASE_* storage variables are unset. Local fallback photos are ephemeral on container restarts.'
+      );
+    }
+  }
   const port = Number(process.env.PORT ?? 3000);
   const app = createApp(db);
   const httpServer = http.createServer(app);

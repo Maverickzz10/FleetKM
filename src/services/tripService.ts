@@ -32,6 +32,7 @@ import {
   ValidationError,
 } from './errors.ts';
 import {
+  assertPhotoOwnedByActor,
   readStoredPhotoForAuthorizedUser,
   verifyStoredPhotoExists,
 } from './photoStorageService.ts';
@@ -750,6 +751,7 @@ export async function takeoverTrip(
     }
   }
 
+  assertPhotoOwnedByActor(input.photoPath, actor.id);
   await verifyStoredPhotoExists(input.photoPath, photoRoot);
 
   const appSettings = await getSettings(database);
@@ -1009,6 +1011,7 @@ export async function closeAwaitingAndStartNewTrip(
     }
   }
 
+  assertPhotoOwnedByActor(input.photoPath, actor.id);
   await verifyStoredPhotoExists(input.photoPath, photoRoot);
   const appSettings = await getSettings(database);
 
@@ -1372,6 +1375,7 @@ export async function submitCorrectionRequest(
   photoRoot?: string
 ): Promise<CorrectionRequestWithRelations> {
   if (input.photoPath) {
+    assertPhotoOwnedByActor(input.photoPath, actor.id);
     await verifyStoredPhotoExists(input.photoPath, photoRoot);
   }
 

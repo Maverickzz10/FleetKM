@@ -15,7 +15,16 @@ function getSigningSecret(): string {
 }
 
 function getStorageRoot(customRoot?: string): string {
-  return path.resolve(customRoot ?? path.join(process.cwd(), 'storage', 'private-photos'));
+  const configuredRoot = customRoot ?? process.env.PHOTO_ROOT?.trim();
+  return path.resolve(configuredRoot || path.join(process.cwd(), 'storage', 'private-photos'));
+}
+
+export function isUsingSupabaseStorage(): boolean {
+  return getSupabaseStorageConfig() !== null;
+}
+
+export function hasConfiguredPhotoSigningSecret(): boolean {
+  return Boolean(process.env.PHOTO_SIGNING_SECRET?.trim());
 }
 
 function extensionForMime(mime: AllowedPhotoMimeType): 'jpg' | 'png' | 'webp' {
@@ -37,6 +46,15 @@ function mimeForExtension(photoPath: string): AllowedPhotoMimeType {
 
 export function isValidPhotoPath(photoPath: string): boolean {
   return SAFE_PHOTO_PATH_REGEX.test(photoPath);
+}
+
+export function assertPhotoOwnedByActor(photoPath: string, actorId: number): void {
+  if (!isValidPhotoPath(photoPath)) {
+    throw new ValidationError('Invalid odometer photo reference.');
+  }
+  if (!photoPath.startsWith(`odometer/${actorId}/`)) {
+    throw new ForbiddenError('You can only attach odometer photos that you uploaded.');
+  }
 }
 
 function resolveConfinedFilePath(photoPath: string, customRoot?: string): string {
@@ -305,10 +323,14 @@ export async function readStoredPhotoForAuthorizedUser(
     if (!res.ok) {
       throw new NotFoundError('Odometer photo not found.');
     }
-    const arrayBuf = await res.arrayBuffer();
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const detectedMime = detectImageMime(buffer);
+    if (!detectedMime) {
+      throw new ValidationError('Stored odometer photo is not a valid image.');
+    }
     return {
-      buffer: Buffer.from(arrayBuf),
-      contentType: mimeForExtension(photoPath),
+      buffer,
+      contentType: detectedMime,
     };
   }
 

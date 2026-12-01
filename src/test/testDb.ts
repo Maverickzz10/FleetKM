@@ -1,13 +1,23 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../db/schema.ts';
-import type { AppDatabase } from '../db/index.ts';
+import { shouldEnableSslForHostOrUrl, type AppDatabase } from '../db/index.ts';
 
 export interface TestDbConfig {
-  host: string;
-  user: string;
-  password: string;
+  connectionString?: string;
+  host?: string;
+  user?: string;
+  password?: string;
   database: string;
+}
+
+function extractDbNameFromUrl(urlString: string): string {
+  try {
+    const parsed = new URL(urlString);
+    return decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  } catch {
+    return '';
+  }
 }
 
 export function assertSafeTestDatabase(env: NodeJS.ProcessEnv = process.env): TestDbConfig {
@@ -15,12 +25,38 @@ export function assertSafeTestDatabase(env: NodeJS.ProcessEnv = process.env): Te
     throw new Error('Refusing to run database tests outside NODE_ENV=test.');
   }
 
+  const testUrl = env.TEST_DATABASE_URL?.trim();
+  const prodUrl = env.DATABASE_URL?.trim();
+  const appDbName = env.SQL_DB_NAME?.trim() || (prodUrl ? extractDbNameFromUrl(prodUrl) : '');
+
+  if (testUrl) {
+    if (prodUrl && testUrl === prodUrl) {
+      throw new Error(
+        'Refusing to run database tests: TEST_DATABASE_URL matches DATABASE_URL. Use a dedicated test database.'
+      );
+    }
+    const dbName = extractDbNameFromUrl(testUrl);
+    if (!dbName || !dbName.toLowerCase().includes('test')) {
+      throw new Error(
+        `Refusing to run database tests: TEST_DATABASE_URL database name ("${dbName}") must contain "test".`
+      );
+    }
+    if (appDbName && dbName === appDbName) {
+      throw new Error(
+        `Refusing to run database tests: TEST_DATABASE_URL database ("${dbName}") matches primary database.`
+      );
+    }
+    return {
+      connectionString: testUrl,
+      database: dbName,
+    };
+  }
+
   const testDbName = env.TEST_SQL_DB_NAME?.trim();
-  const appDbName = env.SQL_DB_NAME?.trim();
 
   if (!testDbName) {
     throw new Error(
-      'Refusing to run database tests: TEST_SQL_DB_NAME is not set. Automated tests never run against development or production databases.'
+      'Refusing to run database tests: TEST_SQL_DB_NAME or TEST_DATABASE_URL is not set. Automated tests never run against development or production databases.'
     );
   }
 
@@ -60,14 +96,23 @@ export async function createIsolatedTestDb(): Promise<{
   reset: () => Promise<void>;
 }> {
   const config = assertSafeTestDatabase(process.env);
-  const pool = new Pool({
-    host: config.host,
-    user: config.user,
-    password: config.password,
-    database: config.database,
-    max: 5,
-    connectionTimeoutMillis: 10000,
-  });
+  const pool = config.connectionString
+    ? new Pool({
+        connectionString: config.connectionString,
+        ssl: shouldEnableSslForHostOrUrl(config.connectionString)
+          ? { rejectUnauthorized: false }
+          : false,
+        max: 5,
+        connectionTimeoutMillis: 10000,
+      })
+    : new Pool({
+        host: config.host,
+        user: config.user,
+        password: config.password,
+        database: config.database,
+        max: 5,
+        connectionTimeoutMillis: 10000,
+      });
 
   const db = drizzle(pool, { schema });
 

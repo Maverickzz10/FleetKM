@@ -191,7 +191,8 @@ export async function loginWithPassword(
 export async function loginWithFirebaseIdentity(
   database: AppDatabase,
   firebaseUid: string,
-  email?: string
+  email?: string,
+  emailVerified = false
 ): Promise<AuthResult> {
   let matchedUser: UserRecord | undefined;
 
@@ -204,6 +205,11 @@ export async function loginWithFirebaseIdentity(
     matchedUser = byUid[0];
 
     if (!matchedUser && email) {
+      if (!emailVerified) {
+        throw new ForbiddenError(
+          'Your Google email address must be verified before linking it to a fleet account.'
+        );
+      }
       const byUsername = await database
         .select()
         .from(users)
@@ -212,6 +218,7 @@ export async function loginWithFirebaseIdentity(
       matchedUser = byUsername[0];
     }
   } catch (error) {
+    if (error instanceof ForbiddenError) throw error;
     throw new Error('Failed to verify linked user account.', { cause: error });
   }
 

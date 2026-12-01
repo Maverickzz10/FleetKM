@@ -11,6 +11,11 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:push": "drizzle-kit push --config=src/db/drizzle.config.ts",
+    "supabase:setup": "tsx scripts/setup-supabase.ts",
+    "backup": "tsx scripts/backup.ts",
+    "backup:restore-test": "tsx scripts/restore-test.ts",
     "seed:admin": "tsx scripts/seed-admin.ts"
   },
   "dependencies": {
@@ -40,6 +45,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",

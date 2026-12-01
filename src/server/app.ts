@@ -106,10 +106,14 @@ import {
   requireRole,
   type AuthenticatedRequest,
 } from './middleware/auth.ts';
+import { createRateLimitMiddleware, getClientIp } from './middleware/rateLimit.ts';
 
 export interface AppDependencies {
-  verifyFirebaseIdToken?: (idToken: string) => Promise<{ uid: string; email?: string }>;
+  verifyFirebaseIdToken?: (
+    idToken: string
+  ) => Promise<{ uid: string; email?: string; emailVerified?: boolean }>;
   photoRoot?: string;
+  disableRateLimiting?: boolean;
 }
 
 const firebaseLoginSchema = z.object({
@@ -145,6 +149,14 @@ function getActor(req: AuthenticatedRequest) {
   };
 }
 
+function isMalformedJsonError(error: unknown): boolean {
+  return (
+    error instanceof SyntaxError &&
+    typeof (error as { status?: unknown; type?: unknown }).status === 'number' &&
+    (error as { status?: number }).status === 400
+  );
+}
+
 function handleRouteError(res: Response, error: unknown, fallbackMessage: string): void {
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
@@ -154,9 +166,13 @@ function handleRouteError(res: Response, error: unknown, fallbackMessage: string
     });
     return;
   }
+  if (isMalformedJsonError(error)) {
+    res.status(400).json({ error: 'Invalid JSON request body.', code: 'VALIDATION_ERROR' });
+    return;
+  }
   if (error instanceof z.ZodError) {
     const firstIssue = error.issues[0]?.message ?? 'Invalid request data.';
-    res.status(400).json({ error: firstIssue, code: 'VALIDATION_ERROR', issues: error.issues });
+    res.status(400).json({ error: firstIssue, code: 'VALIDATION_ERROR' });
     return;
   }
   console.error(fallbackMessage, error);
@@ -165,14 +181,72 @@ function handleRouteError(res: Response, error: unknown, fallbackMessage: string
 
 export function createApp(database: AppDatabase, deps?: AppDependencies) {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    next();
+  });
+
   app.use(express.json({ limit: '1mb' }));
+
+  const skipRateLimit = () => Boolean(deps?.disableRateLimiting);
+
+  const loginIpLimiter = createRateLimitMiddleware({
+    name: 'login-ip',
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 60,
+    skip: skipRateLimit,
+  });
+
+  const loginIdentityLimiter = createRateLimitMiddleware({
+    name: 'login-identity',
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 12,
+    keyGenerator: (req) => {
+      const rawUser =
+        req.body && typeof req.body === 'object' && typeof (req.body as { username?: unknown }).username === 'string'
+          ? (req.body as { username: string }).username.trim().toLowerCase()
+          : '';
+      return `${getClientIp(req)}:${rawUser || 'anonymous'}`;
+    },
+    skip: skipRateLimit,
+  });
+
+  const firebaseAuthLimiter = createRateLimitMiddleware({
+    name: 'firebase-auth-ip',
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 25,
+    skip: skipRateLimit,
+  });
+
+  const bootstrapLimiter = createRateLimitMiddleware({
+    name: 'bootstrap-admin-ip',
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 10,
+    skip: skipRateLimit,
+  });
+
+  const photoUploadLimiter = createRateLimitMiddleware({
+    name: 'photo-upload-ip',
+    windowMs: 10 * 60 * 1000,
+    maxRequests: 40,
+    skip: skipRateLimit,
+  });
 
   const requireAuth = createRequireAuth(database);
   const verifyFirebaseToken =
     deps?.verifyFirebaseIdToken ??
     (async (idToken: string) => {
       const decoded = await adminAuth.verifyIdToken(idToken);
-      return { uid: decoded.uid, email: decoded.email };
+      return {
+        uid: decoded.uid,
+        email: decoded.email,
+        emailVerified: Boolean(decoded.email_verified),
+      };
     });
 
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -188,7 +262,7 @@ export function createApp(database: AppDatabase, deps?: AppDependencies) {
     }
   });
 
-  app.post('/api/auth/bootstrap-admin', async (req: Request, res: Response) => {
+  app.post('/api/auth/bootstrap-admin', bootstrapLimiter, async (req: Request, res: Response) => {
     try {
       const input = bootstrapAdminSchema.parse(req.body);
       const result = await bootstrapFirstAdmin(database, input);
@@ -198,21 +272,31 @@ export function createApp(database: AppDatabase, deps?: AppDependencies) {
     }
   });
 
-  app.post('/api/auth/login', async (req: Request, res: Response) => {
-    try {
-      const input = loginSchema.parse(req.body);
-      const result = await loginWithPassword(database, input);
-      res.json(result);
-    } catch (error) {
-      handleRouteError(res, error, 'Unable to sign in.');
+  app.post(
+    '/api/auth/login',
+    loginIpLimiter,
+    loginIdentityLimiter,
+    async (req: Request, res: Response) => {
+      try {
+        const input = loginSchema.parse(req.body);
+        const result = await loginWithPassword(database, input);
+        res.json(result);
+      } catch (error) {
+        handleRouteError(res, error, 'Unable to sign in.');
+      }
     }
-  });
+  );
 
-  app.post('/api/auth/firebase', async (req: Request, res: Response) => {
+  app.post('/api/auth/firebase', firebaseAuthLimiter, async (req: Request, res: Response) => {
     try {
       const { idToken } = firebaseLoginSchema.parse(req.body);
       const verified = await verifyFirebaseToken(idToken);
-      const result = await loginWithFirebaseIdentity(database, verified.uid, verified.email);
+      const result = await loginWithFirebaseIdentity(
+        database,
+        verified.uid,
+        verified.email,
+        verified.emailVerified ?? false
+      );
       res.json(result);
     } catch (error) {
       handleRouteError(res, error, 'Unable to verify Google sign-in.');
@@ -262,6 +346,7 @@ export function createApp(database: AppDatabase, deps?: AppDependencies) {
 
   app.put(
     '/api/photos/upload',
+    photoUploadLimiter,
     express.raw({
       type: ['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream'],
       limit: '2mb',

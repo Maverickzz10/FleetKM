@@ -7,3 +7,8 @@ coverage/
 .env*
 !.env.example
 storage/
+backups/
+test-results/
+playwright-report/
+.playwright/
+

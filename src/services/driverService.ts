@@ -253,11 +253,11 @@ export async function deleteUserIfNoHistory(
     const [existing] = await tx
       .select()
       .from(users)
-      .where(eq(users.id, userId))
+      .where(and(eq(users.id, userId), eq(users.role, 'DRIVER')))
       .limit(1);
 
     if (!existing) {
-      throw new NotFoundError('User account not found.');
+      throw new NotFoundError('Driver account not found.');
     }
 
     const [tripHistory, auditHistory] = await Promise.all([

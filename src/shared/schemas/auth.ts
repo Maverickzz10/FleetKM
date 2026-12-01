@@ -18,7 +18,7 @@ export const bootstrapAdminSchema = z.object({
     .trim()
     .min(3, 'Username must be at least 3 characters.')
     .max(64, 'Username is too long.')
-    .regex(/^[a-zA-Z0-9._+\-]+$/, 'Use letters, numbers, +, ., _, or - only.'),
+    .regex(/^[a-zA-Z0-9._+@\-]+$/, 'Use letters, numbers, @, +, ., _, or - only.'),
   name: z
     .string()
     .trim()

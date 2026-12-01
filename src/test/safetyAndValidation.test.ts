@@ -3,9 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { kolkataEndOfDayUtc, kolkataStartOfDayUtc } from '../lib/dateTime.ts';
+import { shouldEnableSslForHostOrUrl } from '../db/index.ts';
 import { sanitizeAuditValue } from '../services/auditService.ts';
+import { decryptBackupPayload, encryptBackupPayload } from '../services/backupService.ts';
 import { hashPassword, hashSessionToken, verifyPassword } from '../services/password.ts';
 import {
+  assertPhotoOwnedByActor,
   createSignedPhotoUploadUrl,
   readStoredPhotoForAuthorizedUser,
   saveSignedPhotoUpload,
@@ -402,3 +405,96 @@ describe('Private odometer photo signed upload & validation', () => {
     );
   });
 });
+
+describe('Step 8 security, Supabase SSL, TEST_DATABASE_URL guard, and backup encryption', () => {
+  it('enforces photo path ownership by uploading actor', () => {
+    expect(() => assertPhotoOwnedByActor('odometer/42/photo-123.jpg', 42)).not.toThrow();
+    expect(() => assertPhotoOwnedByActor('odometer/99/photo-123.jpg', 42)).toThrow(
+      /belong to your account/i
+    );
+    expect(() => assertPhotoOwnedByActor('../odometer/42/photo-123.jpg', 42)).toThrow(
+      /Invalid odometer photo/i
+    );
+  });
+
+  it('auto-enables SSL for remote Supabase URLs and keeps local/private IP SSL disabled unless overridden', () => {
+    const prevSqlSsl = process.env.SQL_SSL;
+    try {
+      delete process.env.SQL_SSL;
+      expect(
+        shouldEnableSslForHostOrUrl('postgresql://postgres:secret@db.abcxyz.supabase.co:5432/postgres')
+      ).toBe(true);
+      expect(shouldEnableSslForHostOrUrl('postgresql://postgres:secret@127.0.0.1:5432/postgres')).toBe(
+        false
+      );
+
+      process.env.SQL_SSL = 'true';
+      expect(shouldEnableSslForHostOrUrl('10.0.0.5')).toBe(true);
+
+      process.env.SQL_SSL = 'false';
+      expect(
+        shouldEnableSslForHostOrUrl('postgresql://postgres:secret@db.abcxyz.supabase.co:5432/postgres')
+      ).toBe(false);
+    } finally {
+      if (prevSqlSsl === undefined) {
+        delete process.env.SQL_SSL;
+      } else {
+        process.env.SQL_SSL = prevSqlSsl;
+      }
+    }
+  });
+
+  it('validates TEST_DATABASE_URL safety rules and refuses production/matching targets', () => {
+    expect(() =>
+      assertSafeTestDatabase({
+        NODE_ENV: 'test',
+        DATABASE_URL: 'postgresql://postgres:pw@db.proj.supabase.co:5432/postgres',
+        TEST_DATABASE_URL: 'postgresql://postgres:pw@db.proj.supabase.co:5432/postgres',
+      } as NodeJS.ProcessEnv)
+    ).toThrow(/matches DATABASE_URL/i);
+
+    expect(() =>
+      assertSafeTestDatabase({
+        NODE_ENV: 'test',
+        TEST_DATABASE_URL: 'postgresql://postgres:pw@localhost:5432/fleetkm_prod',
+      } as NodeJS.ProcessEnv)
+    ).toThrow(/must contain "test"/i);
+
+    const valid = assertSafeTestDatabase({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'postgresql://postgres:pw@db.proj.supabase.co:5432/postgres',
+      TEST_DATABASE_URL: 'postgresql://postgres:pw@localhost:5432/fleetkm_test',
+    } as NodeJS.ProcessEnv);
+    expect(valid.database).toBe('fleetkm_test');
+    expect(valid.connectionString).toContain('fleetkm_test');
+  });
+
+  it('encrypts and decrypts backup payloads with AES-256-GCM and rejects wrong keys or tampering', () => {
+    const payload = {
+      version: 1 as const,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      sourceLabel: 'unit-test',
+      tables: {
+        settings: [],
+        users: [],
+        vehicles: [{ id: 1, registration_number: 'MH12AB1234' }],
+        trips: [],
+        correction_requests: [],
+        audit_logs: [],
+      },
+      photos: [],
+    };
+    const key = 'FleetKM-Super-Strong-Backup-Key-2026!';
+
+    const encrypted = encryptBackupPayload(payload, key);
+    const decrypted = decryptBackupPayload(encrypted, key);
+    expect(decrypted).toEqual(payload);
+
+    expect(() => decryptBackupPayload(encrypted, 'Wrong-Passphrase-123456')).toThrow();
+
+    const tampered = Buffer.from(encrypted);
+    tampered[tampered.length - 1] ^= 0xff;
+    expect(() => decryptBackupPayload(tampered, key)).toThrow();
+  });
+});
+
