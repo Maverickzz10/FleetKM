@@ -1,0 +1,724 @@
+VEHICLE KM MANAGEMENT SYSTEM
+Detailed Project Description and Technology Stack
+1. Introduction
+The Vehicle KM Management System is a web-based application designed to manage and monitor the usage of multiple vehicles by multiple drivers. The system aims to simplify vehicle kilometre tracking, trip management, fuel monitoring, and vehicle expense management through a centralized digital platform.
+
+In many organizations, vehicle usage and kilometre readings are maintained manually using registers, notebooks, or spreadsheets. This approach can lead to inaccurate records, missing information, difficulty tracking individual driver activities, and challenges in calculating total vehicle usage and expenses.
+
+The proposed system addresses these problems by providing a digital platform where drivers can manually enter vehicle odometer readings when starting and ending trips. The system automatically calculates the distance travelled and maintains a complete history of vehicle usage. Administrators can monitor vehicles, manage drivers, review trip records, track expenses, and generate reports through a centralized dashboard.
+
+The application supports multiple vehicles and multiple drivers. A driver can use different vehicles, and the same vehicle can be used by different drivers at different times. There is no permanent assignment of vehicles to drivers. Instead, each trip independently records the driver and vehicle involved.
+
+The system will initially be developed as a responsive web application and deployed online so that administrators and drivers can access it from different locations using computers or mobile devices.
+
+The application will not require GPS tracking, external tracking devices, or additional vehicle hardware. All vehicle usage information will be recorded through manual odometer entries.
+
+The architecture will also be designed to support a dedicated Android or iOS mobile application in the future without requiring major changes to the existing backend or database.
+2. Objectives
+The main objective of the Vehicle KM Management System is to provide an efficient and reliable solution for monitoring vehicle usage and maintaining accurate kilometre records.
+
+The major objectives are:
+1. To digitally record the starting and ending odometer readings of vehicles.
+2. To automatically calculate the distance travelled during each trip.
+3. To manage multiple vehicles and drivers through a single application.
+4. To maintain a detailed history of vehicle usage.
+5. To identify which driver used a particular vehicle during a specific period.
+6. To prevent overlapping trips for the same vehicle.
+7. To handle incomplete trips when drivers forget to close them.
+8. To maintain fuel records and calculate vehicle fuel efficiency.
+9. To record vehicle-related expenses such as fuel, maintenance, repairs, and insurance.
+10. To generate vehicle-wise, driver-wise, and date-wise reports.
+11. To provide administrators with a centralized dashboard for monitoring vehicle activities.
+12. To maintain an audit history of important activities and modifications.
+13. To make the application accessible online from different locations.
+14. To design the system architecture for future mobile application integration.
+3. User Roles
+The application consists of two primary user roles: Admin and Driver.
+3.1 Admin
+The administrator manages the overall application and monitors vehicle activities.
+
+Admin functionalities include:
+- Add, update, and deactivate vehicles.
+- Create and manage driver accounts.
+- View all registered vehicles and drivers.
+- View all active, completed, and incomplete trips.
+- Monitor vehicle availability.
+- Close incomplete trips when required.
+- Review and correct trip information with proper authorization.
+- Manage fuel and other vehicle expenses.
+- Maintain vehicle maintenance records.
+- View vehicle-wise and driver-wise KM reports.
+- Generate daily, weekly, monthly, and custom date-range reports.
+- Monitor insurance and PUC expiry dates.
+- View activity history and system statistics.
+3.2 Driver
+Drivers use the application to record their vehicle usage and related activities.
+
+Driver functionalities include:
+- Log in using their account.
+- View available vehicles.
+- Select a vehicle before starting a trip.
+- Enter the starting odometer reading.
+- Start and end trips.
+- Enter the ending odometer reading.
+- View calculated trip distance.
+- View personal trip history.
+- Close previously started incomplete trips.
+- Record fuel purchases.
+- Record other permitted vehicle expenses.
+- Report vehicle problems or maintenance requirements.
+A driver is not permanently assigned to a particular vehicle. Drivers can select different available vehicles depending on their requirements.
+4. Vehicle Management
+The Vehicle Management module maintains information about all vehicles registered in the application.
+
+Each vehicle record can contain:
+- Unique Vehicle ID.
+- Registration Number.
+- Vehicle Name.
+- Brand and Model.
+- Vehicle Type.
+- Fuel Type.
+- Current Odometer Reading.
+- Insurance Expiry Date.
+- PUC Expiry Date.
+- Vehicle Status.
+The administrator can add new vehicles, update vehicle information, view all registered vehicles, and monitor individual vehicle usage.
+
+The system maintains a separate usage history for every vehicle. Administrators can view total kilometres travelled, number of trips, fuel expenses, maintenance expenses, and other vehicle-related information.
+
+The application supports flexible vehicle usage. Multiple drivers can use the same vehicle at different times, and a single driver can use multiple vehicles. The relationship between drivers and vehicles is maintained through individual trip records rather than permanent assignments.
+5. Trip and KM Management
+The Trip and KM Management module is the core component of the application. It is responsible for recording vehicle usage and calculating the distance travelled by each driver.
+5.1 Starting a Trip
+When a driver wants to use a vehicle:
+1. The driver logs into the application.
+2. The driver selects an available vehicle.
+3. The system checks whether the selected vehicle has an active or incomplete trip.
+4. If the vehicle is available, the driver enters the current odometer reading.
+5. The system validates the reading against the vehicle's previous recorded odometer value.
+6. The driver confirms the starting KM.
+7. The system creates a new trip with an ACTIVE status.
+5.2 Ending a Trip
+When the driver finishes using the vehicle:
+1. The driver opens the active trip.
+2. The driver enters the current odometer reading.
+3. The system validates the ending reading.
+4. The system checks that the ending KM is not lower than the starting KM.
+5. The system calculates the distance travelled.
+6. The trip status changes to COMPLETED.
+Distance calculation:
+
+Distance Travelled = Ending KM - Starting KM
+
+Example:
+
+Starting KM = 25,000
+
+Ending KM = 25,150
+
+Distance Travelled = 25,150 - 25,000 = 150 KM
+
+The system automatically calculates and stores the distance.
+5.3 Trip Validation Rules
+- Ending KM cannot be lower than starting KM.
+- A vehicle cannot have two simultaneously active trips.
+- A new trip cannot start until the previous trip is properly closed.
+- Starting KM must not be lower than the vehicle's latest valid odometer reading.
+- Every trip must be associated with a driver and a vehicle.
+- The system must record trip start and end dates and times.
+- Trip creation and closure must be handled safely to prevent duplicate or overlapping records.
+6. Incomplete Trip Management
+Incomplete Trip Management handles situations where drivers forget to enter the ending odometer reading after completing a journey.
+
+When a driver starts a trip but does not close it, the system maintains the trip as active or incomplete. The vehicle cannot be used for another trip until the previous trip is properly closed.
+
+The application provides three methods for handling incomplete trips.
+6.1 Original Driver Closure
+The original driver can return to the application and close their previously started trip by entering the ending odometer reading. The system calculates the distance travelled and marks the trip as completed.
+6.2 Admin Closure
+If the original driver is unavailable, the administrator can close the incomplete trip. The administrator enters the ending odometer reading and provides a reason for closing the trip. The system records the administrator as the person who performed the closure.
+6.3 Next Driver Closure
+When another driver wants to use a vehicle that has an incomplete trip, the system displays the previous driver's details, starting KM, and trip information.
+
+The new driver can enter the current odometer reading and confirm it. The system then closes the previous driver's incomplete trip using that reading as the ending KM and creates a new trip for the next driver using the same reading as the starting KM.
+
+Example:
+
+Previous Trip:
+
+Driver A starts at 25,000 KM.
+
+Driver A forgets to close the trip.
+
+Driver B wants to use the same vehicle and enters 25,150 KM.
+
+The system closes Driver A's trip at 25,150 KM and starts Driver B's new trip at 25,150 KM.
+
+The system maintains information about who closed the trip, the closure method, closure time, and reason wherever applicable.
+
+This ensures proper accountability and prevents incorrect attribution of trip activities.
+7. Trip History and Reporting
+The Trip History module maintains a complete record of all vehicle trips.
+
+Each trip record contains:
+- Trip ID.
+- Vehicle ID.
+- Driver ID.
+- Starting KM.
+- Ending KM.
+- Calculated Distance.
+- Start Time.
+- End Time.
+- Trip Status.
+- Closed By.
+- Closure Type.
+Administrators can view and filter trip records based on vehicles, drivers, and date ranges.
+
+The system provides:
+
+Vehicle-wise Reports:
+- Total kilometres travelled by each vehicle.
+- Number of completed trips.
+- Daily and monthly vehicle usage.
+- Vehicle trip history.
+- Total vehicle expenses.
+Driver-wise Reports:
+- Total kilometres travelled by each driver.
+- Number of trips completed.
+- Vehicles used by a particular driver.
+- Individual trip history.
+- Fuel and expense entries recorded by the driver.
+Date-wise Reports:
+- Daily KM reports.
+- Weekly KM reports.
+- Monthly KM reports.
+- Custom date-range reports.
+These reports help administrators understand vehicle usage patterns and monitor individual driver activities.
+8. Expense Management
+The Expense Management module records all expenses related to registered vehicles.
+
+The application provides a centralized expense section with different expense categories.
+
+The major expense categories include:
+1. Fuel.
+2. Maintenance.
+3. Repairs.
+4. Insurance.
+5. PUC.
+6. Tyres.
+7. Other Expenses.
+Each expense record can contain:
+- Expense ID.
+- Vehicle ID.
+- Expense Category.
+- Amount.
+- Expense Date.
+- Added By.
+- Description.
+- Optional Receipt Image.
+Administrators can add, view, and manage expense records. They can filter expenses based on vehicle, category, and date range.
+
+The system also calculates total expenses and provides monthly and vehicle-wise expense summaries.
+
+Fuel expenses are managed through a dedicated Fuel subsection within the Expense Management module. This allows fuel-specific information and calculations to be maintained separately from general expenses.
+9. Fuel Management
+The Fuel Management module maintains detailed records of fuel purchases for each vehicle.
+
+Fuel entry is optional and is not mandatory for starting or ending a trip.
+
+When fuel is purchased, an authorized user can record:
+- Vehicle.
+- Person who recorded the entry.
+- Fuel Date.
+- Odometer Reading.
+- Fuel Quantity in Litres.
+- Price Per Litre.
+- Total Amount.
+- Tank Type (Full Tank or Partial Tank).
+- Optional Receipt Image.
+- Additional Notes.
+The system supports both full-tank and partial-tank entries.
+
+Based on suitable refuelling records, the system can calculate average fuel efficiency.
+
+Example:
+
+First refuelling:
+
+Odometer = 25,000 KM.
+
+Fuel Quantity = 30 Litres.
+
+Tank Status = Full.
+
+Second refuelling:
+
+Odometer = 25,450 KM.
+
+Fuel Quantity = 30 Litres.
+
+Tank Status = Full.
+
+Distance Travelled = 25,450 - 25,000 = 450 KM.
+
+Fuel Efficiency = 450 / 30 = 15 KM/L.
+
+The system can display:
+- Total fuel purchased.
+- Total fuel expenses.
+- Fuel purchase history.
+- Average fuel efficiency.
+- Vehicle-wise fuel consumption.
+- Monthly fuel expenses.
+Reliable full-tank-to-full-tank records are required for accurate fuel efficiency calculations.
+10. Maintenance and Vehicle Service Management
+The Maintenance Management module helps administrators maintain service records and monitor upcoming vehicle maintenance requirements.
+
+Each maintenance record can contain:
+- Vehicle ID.
+- Maintenance Type.
+- Service Date.
+- Odometer Reading.
+- Service Cost.
+- Service Provider.
+- Next Service KM.
+- Next Service Date.
+- Description.
+- Optional Service Receipt.
+The system maintains a history of vehicle servicing and repairs.
+
+Administrators can set upcoming service reminders based on distance travelled or time intervals.
+
+For example, if a vehicle receives servicing at 25,000 KM and the next service is required at 30,000 KM, the system can compare the latest recorded odometer reading with the service threshold and notify the administrator when the vehicle approaches the required kilometre limit.
+11. Vehicle Handover Management
+Vehicle Handover Management maintains information when a vehicle is transferred from one driver to another.
+
+Since the application supports multiple drivers using the same vehicle, maintaining handover information can improve accountability.
+
+A handover record can contain:
+- Vehicle.
+- Previous Driver.
+- Next Driver.
+- Handover Date and Time.
+- Current Odometer Reading.
+- Optional Fuel Level.
+- Vehicle Condition.
+- Reported Issues.
+- Optional Photographs.
+The system can maintain a record of the vehicle's condition and usage when responsibility is transferred between drivers.
+
+This feature can also be connected to the trip-closing and next-trip-starting process.
+12. Dashboard and Analytics
+The Dashboard module provides a summarized view of the application's activities.
+Admin Dashboard
+The administrator dashboard displays:
+
+Vehicle Statistics:
+- Total Vehicles.
+- Active Vehicles.
+- Inactive Vehicles.
+- Vehicles Currently in Use.
+- Vehicles Available for Use.
+Trip Statistics:
+- Total Trips.
+- Today's Trips.
+- Total Kilometres Travelled.
+- Today's Kilometres.
+- Monthly Kilometres.
+- Active Trips.
+- Incomplete Trips.
+Expense Statistics:
+- Total Expenses.
+- Total Fuel Expenses.
+- Maintenance Expenses.
+- Repair Expenses.
+- Monthly Expense Summary.
+Notifications:
+- Incomplete Trips.
+- Upcoming Vehicle Service.
+- Insurance Expiry.
+- PUC Expiry.
+- Maintenance Alerts.
+The dashboard can also include charts representing monthly kilometres travelled, vehicle-wise usage, driver-wise usage, monthly fuel expenses, and category-wise expense distribution.
+Driver Dashboard
+The driver dashboard displays:
+- Available Vehicles.
+- Currently Active Trip.
+- Personal Trip History.
+- Total Kilometres Travelled.
+- Today's Kilometres.
+- Monthly Kilometres.
+- Incomplete Trips.
+- Fuel and Expense Entries.
+13. Notifications and Alerts
+The system provides notifications and alerts to inform users about important vehicle-related activities.
+
+Notifications can be generated when:
+- A vehicle already has an active trip.
+- A driver has an incomplete trip.
+- A vehicle is approaching its next service KM.
+- Vehicle insurance is about to expire.
+- PUC certification is about to expire.
+- An odometer reading is lower than the previous recorded reading.
+- An unusually large distance is entered for a single trip.
+Unusual readings can be flagged for administrator review to improve data accuracy.
+14. Audit History
+The Audit History module maintains a record of important activities performed by administrators and drivers.
+
+The system records activities such as:
+- Starting a trip.
+- Completing a trip.
+- Closing an incomplete trip.
+- Modifying odometer readings.
+- Adding fuel entries.
+- Updating vehicle information.
+- Recording maintenance expenses.
+- Modifying expense records.
+Each audit record can contain the user who performed the action, activity type, related record, previous value, updated value, and date and time of the activity.
+
+This information helps administrators identify who performed a particular operation and review changes made to important records.
+15. Technology Stack
+The application will be developed using modern web technologies to provide a responsive, maintainable, scalable, and mobile-ready solution.
+15.1 Frontend Technologies
+Next.js:
+
+Next.js will be used as the primary frontend framework. It provides a structured way to develop responsive web applications and supports server-side functionality, routing, and API development.
+
+TypeScript:
+
+TypeScript will be used as the main programming language. It provides static type checking, improves code quality, and reduces errors during development.
+
+Tailwind CSS:
+
+Tailwind CSS will be used for styling the application. It allows the development of responsive interfaces with a consistent design.
+
+shadcn/ui:
+
+shadcn/ui will be used to create reusable user interface components such as buttons, dialogs, tables, forms, cards, and navigation elements.
+
+Lucide React:
+
+Lucide React will provide icons for navigation, dashboards, vehicles, trips, and other application features.
+15.2 Backend Technologies
+Next.js Route Handlers (REST APIs):
+
+Next.js Route Handlers will be used to develop backend APIs. These APIs will handle operations such as authentication, vehicle management, trip creation, trip completion, expense management, fuel entry, and report retrieval.
+
+The backend will contain the main business logic, including odometer validation, distance calculation, vehicle availability checks, and incomplete-trip handling.
+
+Node.js:
+
+Node.js will provide the server-side JavaScript runtime for executing backend operations.
+
+Zod:
+
+Zod will be used for server-side input validation to ensure that user-submitted information follows the required data rules.
+15.3 Database
+PostgreSQL:
+
+PostgreSQL will be used as the primary relational database. It is suitable for this project because the application contains relationships between users, vehicles, trips, expenses, fuel records, and maintenance records.
+
+The database will maintain structured information and support reliable queries, transactions, and reporting.
+
+Prisma ORM:
+
+Prisma ORM will be used to interact with the PostgreSQL database. It provides a type-safe database access layer and simplifies database queries, schema management, and migrations.
+
+Database Hosting:
+
+Prisma Postgres Free or another suitable PostgreSQL hosting provider can be used to host the database online. The selected provider should be evaluated based on storage limits, monthly usage limits, backups, and long-term availability.
+15.4 Authentication and Authorization
+Auth.js or Supabase Auth:
+
+An authentication solution will be used to manage user login and authentication.
+
+The system will implement role-based access control to distinguish between Admin and Driver users.
+
+Authentication will be designed so that the same backend can securely support both the web application and a future mobile application.
+15.5 File Storage
+Cloud Object Storage:
+
+A cloud storage service such as Supabase Storage will be used to store uploaded files, including:
+- Fuel receipts.
+- Maintenance receipts.
+- Odometer photographs.
+- Vehicle condition photographs.
+File access will be controlled through appropriate permissions.
+15.6 Dashboard and Data Visualization
+Recharts:
+
+Recharts will be used to display graphical information on the dashboard, including monthly KM statistics, vehicle usage comparisons, driver activity, and expense summaries.
+15.7 Form Handling and Validation
+React Hook Form:
+
+React Hook Form will be used to manage application forms efficiently.
+
+Zod:
+
+Zod will be used to validate form data and ensure that required fields and business rules are followed.
+15.8 Additional Libraries
+TanStack Table: For displaying, filtering, sorting, and managing large trip and expense tables.
+
+date-fns: For handling dates, time intervals, and date-based reports.
+
+jsPDF: For generating downloadable PDF reports.
+15.9 Version Control and Deployment
+Git and GitHub:
+
+Git will be used for version control, while GitHub will be used to maintain the project source code and track development changes.
+
+Vercel or Alternative Hosting:
+
+Vercel or another suitable hosting provider can be used to deploy the Next.js application and make it accessible online.
+
+The frontend/backend hosting and database hosting will be configured separately if required.
+16. Proposed Database Design
+The application will use PostgreSQL as its relational database.
+
+The following tables are proposed:
+
+1. users
+
+Stores user information, login details, and role information.
+
+2. vehicles
+
+Stores vehicle registration details, model information, fuel type, current odometer reading, and vehicle status.
+
+3. trips
+
+Stores trip details, including driver, vehicle, starting KM, ending KM, distance, start time, end time, and trip status.
+
+4. expenses
+
+Stores general vehicle expenses such as fuel, maintenance, repairs, insurance, PUC, tyres, and other expenses.
+
+5. fuel_records
+
+Stores fuel-specific information such as fuel quantity, price per litre, odometer reading, tank type, and total amount. Fuel records will be associated with the corresponding expense record.
+
+6. maintenance_records
+
+Stores vehicle servicing and maintenance information.
+
+7. handover_records
+
+Stores vehicle handover information between drivers.
+
+8. audit_logs
+
+Stores important user activities and changes made within the system.
+Database Relationships
+- One driver can have multiple trips.
+- One vehicle can have multiple trips.
+- Each trip belongs to one driver and one vehicle.
+- One vehicle can have multiple expenses.
+- A fuel expense can have an associated fuel record.
+- One vehicle can have multiple maintenance records.
+- Audit records are associated with the users who performed the corresponding activities.
+This database structure supports flexible vehicle usage while maintaining proper relationships and data consistency.
+17. Online Deployment and Accessibility
+The application will be deployed online so that administrators and drivers can access it from different locations through the internet.
+
+All users will interact with the same centralized database, ensuring that vehicle information, trip records, and expense details remain synchronized.
+
+The first version will be developed as a responsive web application that works on:
+- Desktop Computers.
+- Laptops.
+- Android Phones.
+- iPhones and other mobile devices.
+- Tablets.
+A separate native mobile application is not required for the initial version.
+
+The deployment process will include configuring secure database access, HTTPS communication, authentication, and regular database backups to protect application data.
+18. Future Mobile Application Integration
+The Vehicle KM Management System will initially be developed as a responsive web application. However, the system architecture will be designed to support a dedicated Android or iOS mobile application in the future.
+
+The backend will expose reusable REST APIs for all major application operations, including authentication, vehicle management, trip creation, trip completion, odometer updates, incomplete-trip handling, fuel entry, expense management, and report retrieval.
+
+During the initial development phase, the web application will communicate with these backend APIs. In a future development phase, a dedicated mobile application can be developed using React Native or Flutter.
+
+The mobile application will connect to the same backend APIs and PostgreSQL database used by the web application. This ensures that both applications share the same data and business logic without requiring separate databases or duplicated backend functionality.
+
+The future mobile application will provide features such as:
+- Secure driver login.
+- Viewing available vehicles.
+- Starting and ending trips.
+- Entering odometer readings.
+- Handling incomplete trips.
+- Viewing personal trip history.
+- Recording fuel purchases and other expenses.
+- Receiving vehicle-related notifications.
+- Uploading odometer and expense receipt photographs.
+Administrators can also access relevant management features through the mobile application based on their permissions.
+
+Both the web and mobile applications will use the same centralized backend, ensuring that information entered through one platform is available on the other.
+
+The initial version will not require a mobile application, GPS tracking, or additional vehicle hardware. Mobile application development will be considered a future enhancement after the web application is successfully implemented.
+Future Mobile Technology Stack
+- React Native: For developing Android and iOS applications using TypeScript.
+- Expo: For simplifying mobile application development, testing, and deployment.
+- REST APIs: For communication between the mobile application and the existing backend.
+- PostgreSQL: The same centralized database used by the web application.
+- Existing Authentication System: For secure login and role-based access.
+- Cloud Storage: For uploading receipts and vehicle photographs.
+19. Security and Data Validation
+Since multiple users will access the application, security and data accuracy are important.
+
+The system will implement:
+1. Secure user authentication.
+2. Role-based access control.
+3. Server-side validation of important inputs.
+4. Protection against unauthorized trip modifications.
+5. Proper database access restrictions.
+6. Secure storage of uploaded documents and photographs.
+7. Audit logging for important changes.
+8. Database backups.
+9. HTTPS communication.
+10. Database transactions for important trip operations.
+Special attention will be given to trip creation and closure. When multiple drivers attempt to start a trip using the same vehicle at nearly the same time, the backend and database must ensure that only one trip is successfully created.
+
+Similarly, trip closure and the creation of the next trip will be handled carefully to avoid overlapping trips or inconsistent odometer records.
+20. Future Enhancements
+The initial version of the application will focus on manual odometer-based trip tracking, vehicle management, incomplete-trip handling, expense management, and reporting.
+
+The following features can be considered in future versions:
+
+1. Vehicle Infotainment Integration
+
+Integration with supported vehicle infotainment systems or vehicle data interfaces may allow automatic retrieval of odometer readings. This feature will be considered only after the standalone application is successfully developed.
+
+2. Odometer Photograph Verification
+
+Drivers can upload photographs of the odometer when starting or ending a trip to help administrators verify manually entered readings.
+
+3. Advanced Analytics
+
+The application can provide advanced vehicle utilization analysis, driver-wise usage comparisons, fuel efficiency comparisons, and expense trends.
+
+4. PDF and Excel Reports
+
+Administrators can download vehicle usage, driver activity, monthly kilometre, fuel expense, maintenance expense, and complete expense reports.
+
+5. Progressive Web Application (PWA)
+
+The web application can be enhanced to support installation on mobile devices through Progressive Web App functionality.
+
+6. Automated Notifications
+
+The system can provide automated notifications for upcoming maintenance, insurance expiry, PUC expiry, and incomplete trips.
+
+7. Dedicated Android and iOS Applications
+
+A dedicated mobile application can be developed using React Native or Flutter while reusing the existing backend, APIs, authentication, and database.
+21. Functional Requirements
+1. The system must allow users to log in securely.
+2. The system must support Admin and Driver roles.
+3. Admin must be able to manage vehicles.
+4. Admin must be able to manage driver accounts.
+5. Drivers must be able to select available vehicles.
+6. Drivers must be able to start trips using odometer readings.
+7. Drivers must be able to close trips using ending odometer readings.
+8. The system must automatically calculate travelled distance.
+9. The system must prevent overlapping trips for the same vehicle.
+10. The system must support all three incomplete-trip closure methods.
+11. Admin must be able to close incomplete trips.
+12. The next driver must be able to close a previous incomplete trip.
+13. The system must maintain complete trip history.
+14. The system must support multiple vehicles and drivers.
+15. The system must record vehicle expenses.
+16. The system must support fuel-specific records.
+17. The system must calculate fuel efficiency when sufficient data is available.
+18. The system must maintain maintenance records.
+19. The system must generate vehicle-wise and driver-wise reports.
+20. The system must maintain an audit history.
+21. The system must be accessible online.
+22. The backend must support future mobile application integration.
+22. Non-Functional Requirements
+Usability: The application should be simple and easy to use for both administrators and drivers.
+
+Performance: Common application operations should execute quickly.
+
+Reliability: Trip and odometer information should be stored accurately.
+
+Security: Users should only access functionalities permitted by their roles.
+
+Scalability: The system should support additional vehicles, drivers, and trip records.
+
+Availability: The application should be accessible through the internet.
+
+Responsiveness: The interface should work properly on desktop and mobile screens.
+
+Maintainability: The application should have a modular and organized codebase.
+
+Data Integrity: Duplicate or overlapping trip records should be prevented.
+
+Extensibility: The architecture should support future mobile application development without major changes to the backend or database.
+23. Development Phases
+The application will be developed in the following phases to ensure a structured implementation.
+
+Phase 1: Project Setup and Authentication
+- Create the Next.js project.
+- Configure TypeScript and Tailwind CSS.
+- Configure PostgreSQL.
+- Set up Prisma ORM.
+- Implement authentication and user roles.
+Phase 2: User and Vehicle Management
+- Develop user management.
+- Implement vehicle registration.
+- Implement vehicle editing and status management.
+- Develop vehicle listing and details pages.
+Phase 3: Trip and KM Management
+- Implement vehicle selection.
+- Develop trip starting functionality.
+- Develop trip ending functionality.
+- Implement odometer validation.
+- Implement automatic distance calculation.
+Phase 4: Incomplete Trip Management
+- Implement original driver closure.
+- Implement admin closure.
+- Implement next driver closure.
+- Maintain closure details and audit history.
+Phase 5: Trip History and Reporting
+- Develop trip history.
+- Implement vehicle-wise reports.
+- Implement driver-wise reports.
+- Implement date-based filtering.
+- Implement KM summaries.
+Phase 6: Expense and Fuel Management
+- Implement general expense management.
+- Develop the dedicated Fuel subsection.
+- Implement fuel entry.
+- Implement fuel efficiency calculations.
+- Develop expense reports.
+Phase 7: Maintenance and Handover Management
+- Implement maintenance records.
+- Develop service reminders.
+- Implement vehicle handover records.
+- Add vehicle condition reporting.
+Phase 8: Dashboard and Notifications
+- Develop the admin dashboard.
+- Develop the driver dashboard.
+- Add charts and analytics.
+- Implement notifications and alerts.
+Phase 9: Security, Testing, and Deployment
+- Test all major functionalities.
+- Verify role-based permissions.
+- Test trip concurrency and incomplete-trip handling.
+- Configure secure deployment.
+- Deploy the application online.
+- Configure database backups.
+Phase 10: Future Mobile Application
+- Develop mobile application using React Native or Flutter.
+- Connect the mobile application to existing REST APIs.
+- Reuse the existing authentication system.
+- Connect to the centralized PostgreSQL database.
+- Test synchronization between web and mobile applications.
+24. Conclusion
+The Vehicle KM Management System provides a centralized and efficient solution for monitoring vehicle usage and managing vehicle-related information. By combining manual odometer-based trip tracking, multi-driver and multi-vehicle management, incomplete-trip handling, fuel monitoring, expense management, maintenance records, and detailed reporting, the application helps organizations maintain accurate and transparent vehicle usage records.
+
+The system eliminates the need for manual registers and spreadsheets while reducing errors in kilometre calculations and vehicle usage tracking. Its flexible driver-vehicle relationship allows vehicles to be shared among multiple drivers without permanent assignments. The incomplete-trip management feature further improves reliability by providing different methods to close unfinished trips while maintaining proper accountability.
+
+The application will initially be implemented as an online web application using Next.js, TypeScript, PostgreSQL, Prisma ORM, and REST APIs. Its modular architecture will allow a dedicated Android or iOS application to be developed in the future using React Native or Flutter while reusing the same backend services and database.
+
+Since the application is accessible online and does not depend on GPS tracking or additional hardware, it provides a practical and cost-effective approach to vehicle kilometre and expense management.

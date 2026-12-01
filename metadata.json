@@ -1,0 +1,6 @@
+{
+  "name": "FleetKM — Vehicle KM Management",
+  "description": "Multi-driver vehicle odometer tracking, trip accountability, and fleet reporting system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,612 @@
+VEHICLE KM MANAGEMENT SYSTEM
+Detailed Project Overview
+Updated: 1 December 2026
+Status: Working draft
+
+This overview combines the original project description with the changes
+discussed since. Section 17 separates your requirements from suggestions that
+still need your confirmation. Section 18 lists decisions that are still open.
+
+
+============================================================
+1. INTRODUCTION
+============================================================
+
+The Vehicle KM Management System is a web application for tracking the use of
+multiple vehicles by multiple drivers. It records trips, kilometres, fuel,
+mileage and vehicle expenses in one place, replacing registers and spreadsheets.
+
+Drivers enter odometer readings manually. No GPS, tracking device or extra
+vehicle hardware is needed. Vehicles are not permanently assigned to drivers:
+each trip records which driver used which vehicle.
+
+The first version is a responsive web application for desktops, tablets and
+phones. Its APIs will be designed so a mobile app can be added later.
+
+
+============================================================
+2. OBJECTIVES
+============================================================
+
+- Record starting and ending odometer readings and calculate distance.
+- Manage multiple vehicles and drivers, with full usage history.
+- Show which driver used a vehicle during a given period.
+- Prevent overlapping trips.
+- Handle forgotten trip closures without hiding uncertainty.
+- Record fuel and calculate mileage by two methods.
+- Record vehicle expenses and maintenance.
+- Produce vehicle-wise, driver-wise and date-wise reports.
+- Give admins a central dashboard for monitoring vehicle activity.
+- Keep an audit history of important actions and corrections.
+- Be accessible online and ready for future mobile integration.
+
+
+============================================================
+3. SCOPE AND RELEASE PLAN
+============================================================
+
+VERSION 1 - Core trip tracking
+- Login and roles
+- Vehicle and driver management
+- Start and end trips, with trip purpose or destination
+- All three closure methods, takeover odometer photo and "Estimated" flag
+- Driver correction requests, admin corrections and audit log
+- Trip history and basic reports with CSV export
+- QR code in each vehicle
+- Install-on-phone support (PWA) and open-trip reminders
+
+VERSION 2 - Costs and mileage
+- Expenses and fuel entries
+- Full-to-full and reserve-to-reserve mileage
+- Expiry and service reminders
+
+LATER
+- Detailed maintenance records
+- Vehicle condition, fuel level and issue reporting
+- Charts and fuller dashboards
+- Receipt photos
+- PDF and Excel reports
+- Android and iOS applications
+
+
+============================================================
+4. USER ROLES
+============================================================
+
+4.1 Admin
+- Add, update and deactivate vehicles.
+- Create and manage driver accounts.
+- View active, completed, cancelled and incomplete trips.
+- Close incomplete trips and correct readings, with a reason.
+- Approve or reject driver correction requests.
+- Manage expenses, fuel exceptions and maintenance records.
+- View reports, expiry dates and activity history.
+
+4.2 Driver
+- Log in with a username or phone number created by the admin. Email is not
+  required.
+- View vehicles that are available or in use.
+- Start, take over and end trips.
+- View personal trip history and calculated distances.
+- Confirm or dispute an estimated trip closure.
+- Add fuel and reserve readings during their own active trip.
+- Record other permitted expenses and report vehicle problems when those
+  features are released.
+
+
+============================================================
+5. VEHICLE MANAGEMENT
+============================================================
+
+Each vehicle record can contain:
+- Vehicle ID, registration number, name, brand, model and type
+- Fuel type
+- Current odometer reading
+- Reserve capacity in litres (optional)
+- Insurance and PUC expiry dates
+- Road tax, permit and fitness certificate expiry dates, where applicable
+- Active or inactive status
+
+"In use" is worked out from open trips and is not stored as a vehicle status.
+Driver licence expiry is stored on the driver's record.
+
+
+============================================================
+6. TRIP AND KM MANAGEMENT
+============================================================
+
+6.1 Starting a trip
+1. The driver logs in, or scans the vehicle's QR code.
+2. The driver selects an available vehicle.
+3. The driver enters the odometer reading and purpose or destination.
+4. The system validates the reading.
+5. A trip is created with status Active.
+
+A vehicle with an open trip is shown as "In use: take over" (see Section 7.3).
+
+6.2 Ending a trip
+1. The driver opens the active trip.
+2. The driver enters the ending reading.
+3. The system validates it.
+4. The app asks "Did you refuel?" (when fuel features are available).
+5. The system calculates the distance and marks the trip Completed.
+
+Distance = Ending KM - Starting KM
+Example: 25,150 - 25,000 = 150 KM
+
+6.3 Trip statuses
+- Active: the trip is open.
+- Completed: the trip is closed. It may also be flagged Estimated.
+- Cancelled: the trip was started by mistake; a reason is required.
+- "Incomplete" is not stored separately. It means an Active trip older than a
+  set number of hours.
+
+See open decision 1 for trips where the driver has no ending reading.
+
+6.4 Validation rules
+- Every trip belongs to one driver and one vehicle.
+- A vehicle can have only one open trip.
+- A driver can have only one active trip.
+- Starting KM cannot be lower than the vehicle's latest valid reading.
+- A higher starting KM is accepted, and the gap is flagged as unlogged distance.
+- Ending KM cannot be lower than starting KM, or lower than any fuel or reserve
+  reading recorded in that trip.
+- An unusually large distance requires confirmation and is flagged for review.
+- The server records dates and times.
+- Closing one trip and opening the next happens in one database transaction.
+
+6.5 Correcting wrong readings
+A typing mistake, such as 251500 instead of 25150, must not block the vehicle.
+An admin can correct the reading. The system then checks the neighbouring trips
+and updates the vehicle's current KM. The old value, new value, reason, user and
+time are recorded in the audit log.
+
+
+============================================================
+7. INCOMPLETE TRIPS
+============================================================
+
+7.1 Original driver closure
+The driver enters the ending reading and closes the trip. If the driver does not
+have the reading, they tap "I don't have the reading". The trip is then left for
+the next driver or an admin to close.
+
+7.2 Admin closure
+The admin enters an ending reading and a reason. The admin is recorded as the
+person who closed the trip.
+
+7.3 Next driver takeover
+1. Driver B selects a vehicle shown as "In use: take over".
+2. The app shows Driver A's trip details and warns that it may still be running.
+3. B enters the current reading and uploads an odometer photo.
+4. A's trip closes at that reading and is flagged Estimated.
+5. B's trip starts at the same reading, without waiting for A.
+
+If B's reading is lower than an earlier reading in A's trip, B is asked to check
+it. If B's reading is correct, an admin must correct the earlier entry first.
+
+7.4 When the old driver does not remember the reading
+The next driver's reading is the MOST that the old driver could have driven.
+It is not proof of the old driver's actual ending reading.
+
+Driver A is told that the trip was closed and can choose:
+
+  Looks right        -> The trip is marked Confirmed.
+  I don't remember   -> The trip stays Estimated. No guess is required.
+  It was different   -> A submits a reading with a reason or photo.
+                        An admin approves or rejects it.
+
+If A never replies, the trip stays Estimated.
+
+A corrected ending reading must lie between:
+- Lower limit: the highest of the starting, fuel and reserve readings in A's trip
+- Upper limit: B's starting reading
+
+Example:
+  A starts at                  25,000 KM
+  B takes over at              25,150 KM
+  Approved correction for A    25,100 KM
+  A's distance                    100 KM
+  Unassigned distance              50 KM
+  B's starting reading         25,150 KM (unchanged)
+
+If A refuelled at 25,080, A's ending reading must be between 25,080 and 25,150.
+A destination, fuel entry or reserve entry can narrow the range, but sometimes
+the true reading cannot be recovered.
+
+7.5 Prevention
+- A QR code in each vehicle opens its trip screen.
+- The app reminds drivers about trips left open.
+
+
+============================================================
+8. FUEL MANAGEMENT
+============================================================
+
+8.1 Who can add fuel
+Fuel can be added only during an active trip. A driver can add fuel only to
+their own trip. If another driver's trip is open, the new driver must take over
+first. Fuel entry is not required in order to start or end a trip.
+
+8.2 Fuel entry details
+- Trip (vehicle and driver are filled in from it)
+- Person who recorded the entry
+- Date and odometer reading
+- Litres, price per litre and total amount
+- Full tank or partial tank
+- "I missed logging a previous fill" checkbox
+- Notes, and a receipt photo in a later release
+
+The total amount is stored in the linked expense record only.
+
+8.3 Checks
+- The trip is active and belongs to the logged-in driver.
+- The reading is not lower than the starting KM.
+- The reading is not lower than an earlier fuel or reserve reading in the trip.
+- The trip's ending KM is not lower than the last fuel reading.
+
+8.4 Forgotten entries and exceptions
+- The app asks "Did you refuel?" when a trip ends.
+- After a trip closes, only an admin can add a missed entry. It is linked to the
+  trip, and the reason is recorded in the audit log. Its reading must fall
+  between that trip's starting and ending KM.
+- Fuel with no matching trip, such as fuel carried in a can, can be entered by
+  an admin without a trip.
+
+
+============================================================
+9. MILEAGE CALCULATION
+============================================================
+
+Both methods are calculated per vehicle, can span several trips, and are shown
+separately. Intervals with a missed fill are skipped.
+
+9.1 Full-to-full
+Mileage = KM between two full-tank fills
+          / all litres added after the first, up to and including the second
+
+  Odometer    Fill       Litres
+  25,000      Full       (starting point)
+  25,200      Partial    10
+  25,450      Full       20
+
+  Mileage = (25,450 - 25,000) / (10 + 20) = 15 km/L
+
+9.2 Reserve-to-reserve
+Mileage = KM between two reserve points / all litres added between them
+
+  Odometer    Event              Litres added
+  25,000      Reaches reserve    -
+  25,005      Fuel fill          10
+  25,150      Fuel fill          10
+  25,300      Reaches reserve    -
+
+  Mileage = (25,300 - 25,000) / 20 = 15 km/L
+
+The reserve capacity is NOT added to the litres. Roughly the same fuel is in the
+tank at both reserve points, so it cancels out.
+
+Rules:
+- During their own active trip, the driver taps "Reached reserve".
+- The reading entered is from when the reserve light first came on. The driver
+  should stop safely before using the app.
+- The second reserve entry ends one cycle and starts the next.
+- A repeat reserve entry is ignored if no fuel was added since the last one.
+- The reading must pass the same odometer checks as a fuel entry.
+- A photo is optional.
+
+The reserve light can come on at slightly different fuel levels, especially on
+slopes. An average over several cycles is more reliable.
+
+9.3 Reserve capacity and estimated range
+Estimated range = Reserve capacity x Mileage
+Example: 6 L x 15 km/L = about 90 km
+
+This is shown as approximate, because not all reserve fuel may be usable.
+Drivers should be advised to refuel early.
+
+
+============================================================
+10. EXPENSES, MAINTENANCE AND VEHICLE CONDITION
+============================================================
+
+10.1 Expenses
+Categories: Fuel, Maintenance, Repairs, Insurance, PUC, Tyres and Other.
+Each record holds the vehicle, category, amount, date, person who added it,
+description and an optional receipt. Admins can filter by vehicle, category and
+date, and view monthly and vehicle-wise totals.
+
+All money is stored in expense records. Fuel and maintenance records link to an
+expense, which prevents double counting.
+
+10.2 Maintenance and service
+Records hold the maintenance type, service date, odometer reading, provider,
+description, next service KM and next service date. Cost and receipt are held in
+the linked expense. Reminders are based on distance or date.
+
+10.3 Vehicle condition and issues
+A separate handover record is replaced by optional condition and fuel-level
+fields on each trip. Drivers report problems through an issues list, with
+optional photos.
+
+
+============================================================
+11. REPORTS AND DASHBOARDS
+============================================================
+
+Vehicle-wise: total KM, trips, daily and monthly use, history, expenses,
+mileage.
+
+Driver-wise: total KM, trips, vehicles used, history, fuel and expense entries.
+
+Date-wise: daily, weekly, monthly and custom ranges.
+
+Admins can filter trip records by vehicle, driver and date range.
+
+Fuel views: total litres and cost, purchase history, vehicle-wise consumption,
+average mileage and monthly fuel expenses.
+
+Reports show estimated KM separately from confirmed KM, and list unlogged or
+unassigned distance.
+
+Admin dashboard (later):
+- Vehicles: total, active, inactive, in use and available
+- Trips: total, today's, active and incomplete
+- Kilometres: total, today's and monthly
+- Expenses: total, fuel, maintenance, repairs and monthly summary
+- Alerts: incomplete trips, service, maintenance and expiry dates
+- Charts: monthly KM, vehicle and driver usage, fuel and category expenses
+
+Driver dashboard (later): active trip, available vehicles, history, daily and
+monthly KM, fuel and expense entries.
+
+
+============================================================
+12. NOTIFICATIONS AND AUDIT HISTORY
+============================================================
+
+Notifications:
+- Vehicle already has an active trip
+- Trip left open, or closed by someone else
+- Odometer reading lower than expected, or unusually large distance
+- Service due
+- Insurance, PUC, road tax, permit, fitness certificate or licence expiry
+
+Audit history records trip starts and closures, cancellations, odometer
+corrections, correction approvals, fuel and expense changes, vehicle updates and
+maintenance entries. Each log holds the user, action, related record, old value,
+new value, reason where relevant, and time.
+
+
+============================================================
+13. TECHNOLOGY STACK
+============================================================
+
+Framework and language : Next.js, TypeScript
+Interface              : Tailwind CSS, shadcn/ui, Lucide React
+APIs                   : Next.js Route Handlers (REST), Node.js
+Validation and forms   : Zod, React Hook Form
+Database               : PostgreSQL on Supabase, Prisma ORM
+Login                  : Better Auth
+File storage           : Supabase Storage
+Tables, dates, charts  : TanStack Table, date-fns, Recharts
+Reports                : CSV first; jsPDF for PDF later
+Version control        : Git and GitHub
+Hosting                : To be decided (see below)
+Future mobile          : React Native with Expo
+
+Design guidance:
+- Keep trip rules in a service layer, separate from the API route handlers.
+- Share Zod schemas between forms, APIs and the future mobile app.
+- Check how the chosen login method handles accounts without email. A generated
+  placeholder address is a common workaround.
+
+Service notes, checked on 30 November 2026 (Accelerate note on 1 December):
+- Better Auth now maintains Auth.js and is recommended for new projects, unless
+  a specific feature is missing.
+- Vercel's free Hobby plan is for non-commercial personal use only.
+- Supabase may pause a free project with too little database activity over a
+  week. The free plan has no automatic backups.
+- Alternative database: Prisma Postgres Free has no backups and stops queries
+  after 200,000 operations in a month.
+- Prisma Accelerate: earlier Prisma pages gave 1 December 2026 as its retirement
+  date. The migration guide now says hosted connections keep working after that
+  date, with at least 30 days' notice before a new cutoff. Do not build new work
+  on it.
+
+
+============================================================
+14. DATABASE DESIGN
+============================================================
+
+users
+  Name, username or phone, role, status, licence expiry.
+  The login library also creates its own tables.
+
+vehicles
+  Details in Section 5, including reserve_capacity_litres (optional).
+
+trips
+  vehicle_id, driver_id, start_km, end_km, distance, start_time, end_time,
+  purpose, status, closed_by, closure_type, closure_reason, is_estimated,
+  odometer photo; condition and fuel level later.
+  closure_type is: original driver, admin or next driver.
+  For a takeover, end_time is the closure time, not necessarily when driving
+  actually ended.
+
+correction_requests
+  trip_id, requested_by, requested_km, reason, photo, status, reviewed_by,
+  reviewed_at.
+
+expenses
+  vehicle_id, category, amount, date, added_by, description, receipt.
+
+fuel_records
+  expense_id, trip_id (empty only for an admin exception), odometer, litres,
+  price per litre, tank type, missed_previous_fill, notes.
+
+reserve_events
+  vehicle_id, trip_id, driver_id, odometer, time, optional photo.
+
+maintenance_records
+  expense_id, vehicle_id, type, service date, odometer, provider, next service
+  KM, next service date, description.
+
+issues
+  vehicle_id, trip_id (optional), reported_by, description, status, photos.
+
+audit_logs
+  Details in Section 12.
+
+Relationships:
+- A driver and a vehicle can each have many trips.
+- A trip can have many fuel records, reserve events and correction requests.
+- Each fuel record belongs to one expense.
+- A vehicle can have many expenses, maintenance records and issues.
+
+Database safeguards (adjust names to match the final schema):
+
+  CREATE UNIQUE INDEX one_active_trip_per_vehicle
+  ON trips (vehicle_id) WHERE status = 'ACTIVE';
+
+  CREATE UNIQUE INDEX one_active_trip_per_driver
+  ON trips (driver_id) WHERE status = 'ACTIVE';
+
+Also add a check that end_km is not lower than start_km.
+
+
+============================================================
+15. SECURITY AND QUALITY
+============================================================
+
+Security:
+- Secure login and role-based access.
+- Server-side validation and permission checks on every record.
+- Enable row-level security or disable Supabase's Data API, so database tables
+  are not exposed.
+- Controlled access to uploaded files, and HTTPS.
+- Scheduled database backups, with a test restore. Back up uploaded files too.
+
+Quality:
+- Simple to use on a phone.
+- Fast, reliable and easy to maintain.
+- Able to support more vehicles, drivers and records.
+- Available online and extensible to a mobile app.
+- No duplicate or overlapping trip records.
+
+Tests to write from the start:
+- Distance calculation and odometer limits
+- All three closure methods and correction requests
+- Two drivers starting the same vehicle at the same time
+- Driver and admin permissions
+- Fuel rules and both mileage calculations (version 2)
+
+
+============================================================
+16. DEVELOPMENT PLAN AND FUTURE WORK
+============================================================
+
+Step 1  Project setup, database, login and roles; deploy early.
+Step 2  Vehicle and driver management.
+Step 3  Trip start and end, validation and QR codes.
+Step 4  Incomplete trips, takeover photo, corrections and audit log.
+Step 5  History, reports, CSV export, PWA and reminders. Release version 1.
+Step 6  Expenses and fuel entry.
+Step 7  Mileage, expiry reminders and service reminders. Release version 2.
+Step 8  Maintenance, condition, issues, dashboards and receipt photos.
+Step 9  Mobile application using the same APIs, login and database.
+
+Test each step and get feedback from a few drivers.
+
+The mobile app is planned to cover login, vehicle selection, trips, incomplete
+trips, history, fuel and expenses, notifications and photo uploads, with admin
+features according to permissions.
+
+Possible future enhancements:
+- Vehicle infotainment or data-interface integration for odometer readings
+- Odometer photograph verification
+- Advanced usage, mileage and expense analytics
+- Further automated notifications
+
+
+============================================================
+17. CHANGES FROM THE ORIGINAL DESCRIPTION
+============================================================
+
+Points you raised:
+- The old driver may not remember the reading later (solution in Section 7.4).
+- Fuel can be filled only when there is an active trip.
+- Mileage should also be calculated from reserve to reserve. Your idea included
+  adding the reserve capacity; this draft uses it only for estimated range, for
+  the reason given in Section 9.2.
+
+Suggestions to confirm or drop:
+- Smaller staged releases
+- Takeover photo, Estimated flag and correction requests
+- Gap detection, reading corrections and Cancelled status
+- One active trip per driver
+- Own-trip fuel rule and admin exceptions
+- QR codes, PWA and open-trip reminders
+- Username or phone login
+- Additional expiry dates and trip purpose
+- Expense-linked records; issues list in place of separate handover records
+- Better Auth, Supabase, React Native and the service-layer design
+
+
+============================================================
+18. OPEN DECISIONS
+============================================================
+
+1. A driver who taps "I don't have the reading" still has an open trip, so the
+   one-active-trip rule would stop them starting another.
+   Proposed: add an "Awaiting Reading" status. It blocks the vehicle but not the
+   driver, and accepts no new fuel or reserve entries. The vehicle index would
+   then cover both ACTIVE and AWAITING_READING.
+
+2. Is an admin closure estimated?
+   Proposed: yes, unless the reading is verified as the one at the end of that
+   driver's trip. A current reading may include later, unlogged use.
+
+3. Can a trip with fuel or reserve entries be cancelled?
+   Proposed: no. An admin corrects it.
+
+4. What if the reserve light is already on at the start of a trip and was never
+   recorded?
+   Proposed: skip that reserve cycle.
+
+5. After how many hours is a trip incomplete? What distance is unusually large?
+   Starting values to test: 12 hours and 500 KM.
+
+6. How are reminders sent: in-app, push, SMS or WhatsApp?
+
+7. Which date counts when a trip crosses midnight or is closed late?
+   Proposed: the start date.
+
+8. Is the system for commercial or organisational use? This affects the choice
+   of hosting plan.
+
+
+============================================================
+19. REFERENCES
+============================================================
+
+Better Auth and Auth.js
+https://better-auth.com/blog/authjs-joins-better-auth
+
+Vercel fair use guidelines
+https://vercel.com/docs/v2/platform/fair-use-policy
+
+Supabase free project pausing
+https://supabase.com/kb/faqs/platform/free-project-pausing
+
+Supabase free plan backups (comparison guide published by Neon)
+https://neon.com/guides/neon-vs-supabase-free-plan
+
+Prisma Postgres free hosting
+https://www.prisma.io/postgres/free-postgresql-hosting.md
+
+Earlier Prisma Accelerate retirement note
+https://www.prisma.io/blog/prisma-postgres-the-future-of-serverless-databases
+
+Current guide to moving off Accelerate
+https://www.prisma.io/docs/postgres/database/switch-from-accelerate
